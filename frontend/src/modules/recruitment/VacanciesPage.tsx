@@ -7,7 +7,7 @@ import { useAuth } from '@/auth/AuthContext';
 import { useToast } from '@/components/Toast';
 import { Alert, Card, PageHeader, SelectField, StatusBadge, Tabs } from '@/components/ui';
 import { DataTable, fmtDate } from '@/components/DataTable';
-import type { Vacancy, VacancySuggestion } from './types';
+import { VACANCY_STATUSES, type Vacancy, type VacancySuggestion } from './types';
 import { VacancyDraft, VacancyForm } from './VacancyForm';
 
 const EMPTY: VacancyDraft = { title: '', designationId: '', orgUnitCode: '', numPosts: '1' };
@@ -34,7 +34,7 @@ export default function VacanciesPage() {
         <Card pad={false} title={
           <div className="filters" style={{ margin: 0 }}>
             <SelectField label="Status" value={status} onChange={setStatus} placeholder="All"
-              options={['DRAFT', 'OPEN', 'CLOSED', 'FILLED', 'CANCELLED'].map((s) => ({ value: s, label: s }))} />
+              options={VACANCY_STATUSES.map((s) => ({ value: s, label: s }))} />
           </div>
         }>
           {error && <Alert kind="danger">{error}</Alert>}

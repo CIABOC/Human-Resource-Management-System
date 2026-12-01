@@ -160,9 +160,9 @@ public class ReportExporter {
 
     /**
      * Optional Unicode font for Sinhala/Tamil text (NFR-LOC-01). Place a TTF at classpath:fonts/report-font.ttf
-     * (e.g. Noto Sans Sinhala). Complex-script shaping in PDFs must be verified during UAT.
+     * (e.g. Noto Sans Sinhala). Complex-script shaping in PDFs must be verified during UAT. Null when not installed.
      */
-    private BaseFont font() {
+    public BaseFont font() {
         if (!fontLoaded) {
             synchronized (this) {
                 if (!fontLoaded) {

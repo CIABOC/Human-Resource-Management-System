@@ -86,6 +86,8 @@ const STATUS_TONES: Record<string, string> = {
   RETURNED: 'warning', ON_LEAVE: 'info', PROBATION: 'info', SECONDED: 'info', LATE: 'warning', SIMULATED: 'info', ESCALATED: 'warning',
   REJECTED: 'danger', CANCELLED: 'neutral', ABSENT: 'danger', FAILED: 'danger', TERMINATED: 'danger', EXPIRED: 'danger',
   RETIRED: 'neutral', RESIGNED: 'neutral', TRANSFERRED: 'neutral', SUPERSEDED: 'neutral', ARCHIVED: 'neutral', CLOSED: 'neutral', INACTIVE: 'neutral',
+  PUBLISHED: 'success', POSTED: 'success', ADVERTISED: 'success', PARTIAL: 'warning', WITHDRAW_MANUAL: 'warning', WITHDRAWN: 'neutral',
+  FORECAST: 'neutral', FROZEN: 'neutral', LIVE: 'success', NOT_CONFIGURED: 'danger', SUCCESS: 'success', MANUAL: 'warning', SKIPPED: 'neutral',
 };
 
 export function StatusBadge({ status, label }: { status?: string | null; label?: string }) {

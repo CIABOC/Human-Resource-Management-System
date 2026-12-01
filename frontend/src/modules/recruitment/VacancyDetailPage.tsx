@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { useParams, useSearchParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Send } from 'lucide-react';
 import { useApi } from '@/hooks/useApi';
 import { api, errorMessage } from '@/api/client';
 import { useAuth } from '@/auth/AuthContext';
@@ -9,13 +10,17 @@ import { fmtDate } from '@/components/DataTable';
 import type { Vacancy } from './types';
 import { draftFrom, VacancyForm } from './VacancyForm';
 import { ApplicantsTab, ExamsTab, InterviewsTab, LettersTab, SelectionTab } from './VacancyTabs';
+import { PublicationsPanel, PublishDialog } from './Publishing';
 
-type TabKey = 'overview' | 'applicants' | 'exams' | 'interviews' | 'selection' | 'letters';
+type TabKey = 'overview' | 'applicants' | 'exams' | 'interviews' | 'selection' | 'letters' | 'publishing';
 
+/** Manual status changes allowed by the server (REQ 5.4). ADVERTISED is reached only by publishing (REQ 8.4). */
 const NEXT: Record<string, { to: string; label: string }[]> = {
-  DRAFT: [{ to: 'OPEN', label: 'Open' }, { to: 'CANCELLED', label: 'Cancel' }],
-  OPEN: [{ to: 'CLOSED', label: 'Close applications' }, { to: 'CANCELLED', label: 'Cancel' }],
-  CLOSED: [{ to: 'OPEN', label: 'Re-open' }, { to: 'CANCELLED', label: 'Cancel' }],
+  FORECAST: [{ to: 'OPEN', label: 'Open now' }, { to: 'FROZEN', label: 'Freeze' }, { to: 'CANCELLED', label: 'Cancel' }],
+  OPEN: [{ to: 'FROZEN', label: 'Freeze' }, { to: 'CANCELLED', label: 'Cancel' }],
+  ADVERTISED: [{ to: 'CLOSED', label: 'Close applications' }],
+  CLOSED: [{ to: 'ADVERTISED', label: 'Re-open applications' }, { to: 'OPEN', label: 'Back to open' }, { to: 'CANCELLED', label: 'Cancel' }],
+  FROZEN: [{ to: 'OPEN', label: 'Unfreeze' }, { to: 'CANCELLED', label: 'Cancel' }],
 };
 
 export default function VacancyDetailPage() {
@@ -25,16 +30,23 @@ export default function VacancyDetailPage() {
   const { can } = useAuth();
   const toast = useToast();
   const manage = can('REC_MANAGE');
+  const publisher = can('SOR_PUBLISH');
   const { data: v, error, reload, setData } = useApi<Vacancy>(`/recruitment/vacancies/${id}`);
   const [editing, setEditing] = useState(false);
+  const [publishing, setPublishing] = useState(false);
+  const [pubKey, setPubKey] = useState(0);
 
   if (error) return <Alert kind="danger">{error}</Alert>;
   if (!v) return <Loading />;
 
   const setStatus = async (status: string) => {
-    if (status === 'CANCELLED' && !window.confirm('Cancel this vacancy?')) return;
+    let remarks: string | null = null;
+    if (status === 'CANCELLED' || status === 'FROZEN') {
+      remarks = window.prompt(`Reason to ${status === 'CANCELLED' ? 'cancel' : 'freeze'} this vacancy`);
+      if (!remarks?.trim()) return;
+    }
     try {
-      const res = await api.post<Vacancy>(`/recruitment/vacancies/${v.id}/status`, { status });
+      const res = await api.post<Vacancy>(`/recruitment/vacancies/${v.id}/status`, { status, remarks });
       setData(res.data);
       toast(`Vacancy is now ${res.data.status.toLowerCase()}`, 'success');
     } catch (e) {
@@ -45,24 +57,29 @@ export default function VacancyDetailPage() {
   return (
     <>
       <PageHeader eyebrow={`Vacancy ${v.referenceNo}`} title={v.title} subtitle={<><StatusBadge status={v.status} /> {v.designationName} · {v.orgUnitName}</>}
-        actions={manage && (
+        actions={(manage || publisher) && (
           <div className="row">
-            {(NEXT[v.status] ?? []).map((n) => (
-              <button key={n.to} className={`btn ${n.to === 'OPEN' ? 'btn-gold' : 'btn-outline'}`} onClick={() => void setStatus(n.to)}>{n.label}</button>
+            {publisher && (v.status === 'OPEN' || v.status === 'CLOSED') && (
+              <button className="btn btn-gold" onClick={() => setPublishing(true)}><Send /> Publish</button>
+            )}
+            {manage && (NEXT[v.status] ?? []).map((n) => (
+              <button key={n.to} className="btn btn-outline" onClick={() => void setStatus(n.to)}>{n.label}</button>
             ))}
-            {v.status !== 'FILLED' && v.status !== 'CANCELLED' && <button className="btn btn-outline" onClick={() => setEditing(true)}>Edit</button>}
+            {manage && v.status !== 'FILLED' && v.status !== 'CANCELLED' && <button className="btn btn-outline" onClick={() => setEditing(true)}>Edit</button>}
           </div>
         )} />
       <Tabs<TabKey> value={tab} onChange={(k) => setParams({ tab: k })} tabs={[
         { key: 'overview', label: 'Overview' }, { key: 'applicants', label: `Applicants (${v.applicants})` },
         { key: 'exams', label: 'Examinations' }, { key: 'interviews', label: 'Interviews' },
         { key: 'selection', label: 'Selection' }, { key: 'letters', label: 'Correspondence' },
+        { key: 'publishing', label: 'Publishing' },
       ]} />
       {tab === 'overview' && (
         <div className="grid grid-2">
           <Card title="Vacancy">
             <DL items={[
               ['Reference', v.referenceNo], ['Designation', v.designationName], ['Unit', v.orgUnitName], ['Posts', v.numPosts],
+              ['Scheme of Recruitment', v.sorId ? <><Link to={`/recruitment/sor/${v.sorId}`}>{v.sorRef}</Link> <StatusBadge status={v.sorStatus} /></> : null],
               ['Opening date', fmtDate(v.openingDate)], ['Closing date', fmtDate(v.closingDate)],
               ['Ranking weights', `Examinations ${v.examWeight}% · Interview ${v.interviewWeight}%`],
               ['Created', `${fmtDate(v.createdAt)} by ${v.createdBy ?? '—'}`],
@@ -81,6 +98,15 @@ export default function VacancyDetailPage() {
       {tab === 'interviews' && <InterviewsTab vacancy={v} />}
       {tab === 'selection' && <SelectionTab vacancy={v} onChanged={reload} />}
       {tab === 'letters' && <LettersTab vacancy={v} />}
+      {tab === 'publishing' && <PublicationsPanel key={pubKey} vacancyId={v.id} canPublish={publisher} onChanged={reload} />}
+      {publishing && (
+        <PublishDialog vacancy={v} onClose={() => setPublishing(false)} onPublished={() => {
+          setPublishing(false);
+          setPubKey((k) => k + 1);
+          void reload();
+          setParams({ tab: 'publishing' });
+        }} />
+      )}
       {editing && (
         <VacancyForm id={v.id} initial={draftFrom(v)} onClose={() => setEditing(false)} onSaved={(nv) => {
           setEditing(false);

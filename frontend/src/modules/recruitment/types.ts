@@ -7,7 +7,10 @@ export interface Vacancy {
   orgUnitCode: string;
   orgUnitName?: string | null;
   numPosts: number;
-  status: 'DRAFT' | 'OPEN' | 'CLOSED' | 'FILLED' | 'CANCELLED';
+  status: VacancyStatus;
+  sorId?: number | null;
+  sorRef?: string | null;
+  sorStatus?: string | null;
   openingDate?: string | null;
   closingDate?: string | null;
   description?: string | null;
@@ -150,7 +153,62 @@ export interface LetterLog {
   generatedAt: string; generatedBy: string;
 }
 
-export const APPLICANT_STATUSES = ['RECEIVED', 'SHORTLISTED', 'REJECTED', 'WITHDRAWN', 'RECOMMENDED', 'SELECTED', 'NOT_SELECTED', 'APPOINTED'];
+export type VacancyStatus = 'FORECAST' | 'OPEN' | 'ADVERTISED' | 'CLOSED' | 'FILLED' | 'FROZEN' | 'CANCELLED';
+export const VACANCY_STATUSES: VacancyStatus[] = ['FORECAST', 'OPEN', 'ADVERTISED', 'CLOSED', 'FILLED', 'FROZEN', 'CANCELLED'];
+
+/* ------------------------------------------------------------------ Scheme of Recruitment (spec v2.1 REQ 8) */
+
+export type Lang = 'en' | 'si' | 'ta';
+export type Translations = Partial<Record<'si' | 'ta', Partial<Record<TranslatableField, string>>>>;
+export const TRANSLATABLE = ['title', 'serviceReference', 'educationalQualifications', 'experience', 'ageReference', 'competencies',
+  'selectionDetails', 'otherConditions'] as const;
+export type TranslatableField = (typeof TRANSLATABLE)[number];
+
+export interface Sor {
+  id: number; seriesId: number; sorNo: string; versionNo: number; designationId: number; designationName?: string | null;
+  grade?: string | null; salaryCode?: string | null; title: string; serviceReference?: string | null;
+  educationalQualifications?: string | null; experience?: string | null; ageMin?: number | null; ageMax?: number | null;
+  ageReference?: string | null; competencies?: string | null; selectionMethod?: string | null; selectionMethodName?: string | null;
+  selectionDetails?: string | null; otherConditions?: string | null; translations: Translations;
+  status: 'DRAFT' | 'PENDING' | 'RETURNED' | 'APPROVED' | 'REJECTED' | 'SUPERSEDED'; locked: boolean; latest: boolean;
+  changeReason?: string | null; workflowInstanceId?: number | null; submittedAt?: string | null; approvedAt?: string | null;
+  approvedBy?: string | null; createdAt?: string | null; createdBy?: string | null; updatedAt?: string | null; updatedBy?: string | null;
+}
+
+export interface SorRendered {
+  sorId: number; sorNo: string; versionNo: number; language: Lang; templateName: string; status: string; approved: boolean;
+  blocks: { kind: 'heading' | 'text'; text: string }[]; text: string; untranslated: string[];
+}
+
+export interface SorTemplate { id: number; language: Lang; name: string; body: string; active: boolean }
+export interface SelectionMethod { id: number; code: string; nameEn: string; nameSi?: string | null; nameTa?: string | null; active: boolean }
+
+/* ------------------------------------------------------------------ publishing (REQ 8.4-8.7) */
+
+export type ChannelMode = 'LIVE' | 'SIMULATED' | 'NOT_CONFIGURED';
+export interface Channel { code: string; name: string; mode: ChannelMode; canUpdate: boolean; canWithdraw: boolean; maxLength?: number | null; note: string }
+
+export interface PostPreview { channel: string; channelName: string; mode: ChannelMode; title: string; content: string; length: number; maxLength?: number | null; shortened: boolean }
+export interface PublishPreview {
+  vacancyId: number; vacancyRef: string; vacancyTitle: string; sorId: number; sorRef: string; openingDate: string; closingDate: string;
+  posts: PostPreview[]; warnings: string[]; previewHash: string;
+}
+
+export interface PublicationPost {
+  id: number; channel: string; channelName: string; title: string; content: string;
+  status: 'PENDING' | 'POSTED' | 'SIMULATED' | 'FAILED' | 'WITHDRAWN' | 'WITHDRAW_MANUAL';
+  externalId?: string | null; postUrl?: string | null; attempts: number; lastError?: string | null; postedAt?: string | null;
+  lastAttemptAt?: string | null; updatedAtChannel?: string | null; canUpdate: boolean; canWithdraw: boolean;
+}
+export interface PublicationEvent { id: number; channel?: string | null; action: string; outcome: string; detail?: string | null; postUrl?: string | null; actor: string; occurredAt: string }
+export interface Publication {
+  id: number; vacancyId: number; vacancyRef: string; vacancyTitle: string; vacancyStatus: string; sorId: number; sorRef: string;
+  openingDate: string; closingDate: string; status: 'PUBLISHED' | 'PARTIAL' | 'FAILED' | 'WITHDRAWN'; confirmedAt: string; confirmedBy: string;
+  withdrawnAt?: string | null; withdrawnBy?: string | null; withdrawReason?: string | null; updatedReason?: string | null;
+  posts: PublicationPost[]; events: PublicationEvent[];
+}
+
+export const APPLICANT_STATUSES =['RECEIVED', 'SHORTLISTED', 'REJECTED', 'WITHDRAWN', 'RECOMMENDED', 'SELECTED', 'NOT_SELECTED', 'APPOINTED'];
 export const LETTER_CATEGORIES = ['APPOINTMENT', 'EXAM_CALL', 'INTERVIEW_CALL', 'REGRET', 'OTHER'];
 export const PLACEHOLDERS = [
   'orgName', 'date', 'applicationNo', 'applicantTitle', 'applicantName', 'nameWithInitials', 'address', 'vacancyRef', 'vacancyTitle',
